@@ -1,0 +1,1067 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MSG::INTEGRITY — CHECKER v2.1</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&family=VT323&display=swap');
+
+  :root {
+    --bg: #030a0f;
+    --bg2: #050e16;
+    --panel: #071520;
+    --panel-border: #0d3a5c;
+    --cyan: #00f5ff;
+    --cyan-dim: #007a80;
+    --blue: #0088ff;
+    --blue-dim: #003d73;
+    --green: #00ff88;
+    --green-dim: #004d2a;
+    --red: #ff2244;
+    --red-dim: #5c0011;
+    --yellow: #ffcc00;
+    --yellow-dim: #5c4800;
+    --white: #c8e8f0;
+    --dim: #3a5a6a;
+    --font-mono: 'Share Tech Mono', monospace;
+    --font-display: 'Orbitron', monospace;
+    --font-vt: 'VT323', monospace;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--white);
+    font-family: var(--font-mono);
+    min-height: 100vh;
+    overflow-x: hidden;
+    position: relative;
+  }
+
+  /* Grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,245,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,245,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Scanlines */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.15) 2px,
+      rgba(0,0,0,0.15) 4px
+    );
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .app {
+    position: relative;
+    z-index: 2;
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 20px;
+  }
+
+  /* Header */
+  header {
+    text-align: center;
+    padding: 30px 0 20px;
+    position: relative;
+  }
+
+  .header-eyebrow {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--cyan-dim);
+    letter-spacing: 6px;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+
+  h1 {
+    font-family: var(--font-display);
+    font-size: clamp(20px, 4vw, 42px);
+    font-weight: 900;
+    letter-spacing: 4px;
+    color: var(--cyan);
+    text-shadow: 0 0 20px rgba(0,245,255,0.5), 0 0 60px rgba(0,245,255,0.2);
+    line-height: 1.1;
+  }
+
+  .header-sub {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--dim);
+    letter-spacing: 3px;
+    margin-top: 8px;
+  }
+
+  .status-bar {
+    display: flex;
+    justify-content: center;
+    gap: 24px;
+    margin-top: 16px;
+    font-size: 11px;
+    color: var(--dim);
+  }
+
+  .status-dot {
+    display: inline-block;
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 6px var(--green);
+    animation: pulse 2s infinite;
+    margin-right: 6px;
+    vertical-align: middle;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  /* Main layout */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 1fr 140px 1fr;
+    gap: 0;
+    align-items: start;
+    margin-top: 20px;
+  }
+
+  @media (max-width: 900px) {
+    .main-grid {
+      grid-template-columns: 1fr;
+      gap: 20px;
+    }
+    .channel-column { order: 2; }
+    .receiver-panel { order: 3; }
+  }
+
+  /* Panel */
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .panel::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+    opacity: 0.6;
+  }
+
+  .panel-header {
+    padding: 14px 20px 12px;
+    border-bottom: 1px solid var(--panel-border);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: rgba(0,245,255,0.03);
+  }
+
+  .panel-tag {
+    font-family: var(--font-display);
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    padding: 3px 8px;
+    border: 1px solid;
+    text-transform: uppercase;
+  }
+
+  .sender-tag { color: var(--cyan); border-color: var(--cyan); box-shadow: 0 0 8px rgba(0,245,255,0.3); }
+  .receiver-tag { color: var(--blue); border-color: var(--blue); box-shadow: 0 0 8px rgba(0,136,255,0.3); }
+
+  .panel-title {
+    font-family: var(--font-display);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: var(--white);
+  }
+
+  .panel-body { padding: 20px; }
+
+  /* Form elements */
+  label {
+    display: block;
+    font-size: 10px;
+    letter-spacing: 3px;
+    color: var(--cyan-dim);
+    text-transform: uppercase;
+    margin-bottom: 6px;
+    margin-top: 16px;
+  }
+
+  label:first-child { margin-top: 0; }
+
+  textarea, input[type="text"] {
+    width: 100%;
+    background: rgba(0,0,0,0.4);
+    border: 1px solid var(--panel-border);
+    color: var(--white);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    padding: 10px 12px;
+    resize: vertical;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    line-height: 1.5;
+  }
+
+  textarea:focus, input[type="text"]:focus {
+    border-color: var(--cyan);
+    box-shadow: 0 0 12px rgba(0,245,255,0.15);
+  }
+
+  textarea { min-height: 90px; }
+
+  /* Algorithm toggle */
+  .algo-toggle {
+    display: flex;
+    gap: 0;
+    margin-top: 6px;
+  }
+
+  .algo-btn {
+    flex: 1;
+    padding: 9px;
+    background: transparent;
+    border: 1px solid var(--panel-border);
+    color: var(--dim);
+    font-family: var(--font-display);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-transform: uppercase;
+  }
+
+  .algo-btn:first-child { border-right: none; }
+
+  .algo-btn.active {
+    background: rgba(0,245,255,0.1);
+    color: var(--cyan);
+    border-color: var(--cyan);
+    box-shadow: inset 0 0 15px rgba(0,245,255,0.05), 0 0 10px rgba(0,245,255,0.2);
+  }
+
+  /* Buttons */
+  .btn {
+    width: 100%;
+    padding: 12px;
+    font-family: var(--font-display);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    cursor: pointer;
+    border: 1px solid;
+    background: transparent;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+    margin-top: 14px;
+  }
+
+  .btn::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: currentColor;
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+
+  .btn:hover::after { opacity: 0.08; }
+  .btn:active::after { opacity: 0.15; }
+
+  .btn-cyan {
+    color: var(--cyan);
+    border-color: var(--cyan);
+    box-shadow: 0 0 12px rgba(0,245,255,0.2);
+  }
+  .btn-cyan:hover { box-shadow: 0 0 20px rgba(0,245,255,0.4); }
+
+  .btn-blue {
+    color: var(--blue);
+    border-color: var(--blue);
+    box-shadow: 0 0 12px rgba(0,136,255,0.2);
+  }
+  .btn-blue:hover { box-shadow: 0 0 20px rgba(0,136,255,0.4); }
+
+  .btn-green {
+    color: var(--green);
+    border-color: var(--green);
+    box-shadow: 0 0 12px rgba(0,255,136,0.2);
+  }
+
+  /* Packet preview */
+  .packet-preview {
+    margin-top: 14px;
+    background: rgba(0,0,0,0.5);
+    border: 1px solid var(--panel-border);
+    padding: 12px;
+    font-size: 12px;
+    line-height: 1.6;
+    word-break: break-all;
+    min-height: 60px;
+    position: relative;
+  }
+
+  .packet-preview .label-bar {
+    display: flex;
+    gap: 16px;
+    font-size: 9px;
+    letter-spacing: 2px;
+    color: var(--dim);
+    margin-bottom: 8px;
+    text-transform: uppercase;
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+    padding-bottom: 6px;
+  }
+
+  .packet-preview .label-bar span::before {
+    content: '■ ';
+    font-size: 7px;
+  }
+
+  .lbl-msg::before { color: var(--white) !important; }
+  .lbl-sep { color: var(--dim) !important; }
+  .lbl-dig::before { color: var(--blue) !important; }
+
+  .packet-msg { color: var(--white); }
+  .packet-sep { color: var(--dim); margin: 0 1px; }
+  .packet-digest { color: var(--blue); text-shadow: 0 0 8px rgba(0,136,255,0.4); }
+  .packet-empty { color: var(--dim); font-style: italic; font-size: 11px; }
+
+  /* Intercept toggle */
+  .intercept-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    border: 1px solid var(--red-dim);
+    margin-top: 14px;
+    background: rgba(255,34,68,0.04);
+    transition: all 0.3s;
+  }
+
+  .intercept-bar.active {
+    border-color: var(--red);
+    background: rgba(255,34,68,0.08);
+    box-shadow: 0 0 16px rgba(255,34,68,0.2);
+  }
+
+  .intercept-label {
+    font-family: var(--font-display);
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--red);
+  }
+
+  .intercept-label .icon { margin-right: 6px; }
+
+  .toggle-switch {
+    position: relative;
+    width: 44px; height: 22px;
+    cursor: pointer;
+  }
+
+  .toggle-switch input { display: none; }
+
+  .toggle-track {
+    position: absolute;
+    inset: 0;
+    background: var(--red-dim);
+    border: 1px solid var(--red);
+    border-radius: 11px;
+    transition: all 0.3s;
+  }
+
+  .toggle-thumb {
+    position: absolute;
+    top: 3px; left: 3px;
+    width: 14px; height: 14px;
+    background: var(--red);
+    border-radius: 50%;
+    transition: all 0.3s;
+    box-shadow: 0 0 6px rgba(255,34,68,0.5);
+  }
+
+  .toggle-switch input:checked ~ .toggle-track { background: rgba(255,34,68,0.3); }
+  .toggle-switch input:checked ~ .toggle-thumb { left: 25px; box-shadow: 0 0 10px var(--red); }
+
+  /* Channel column */
+  .channel-column {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 0 10px;
+    min-height: 400px;
+    position: relative;
+  }
+
+  .channel-label {
+    font-size: 9px;
+    letter-spacing: 3px;
+    color: var(--dim);
+    text-transform: uppercase;
+    text-align: center;
+    margin-bottom: 8px;
+    margin-top: 70px;
+  }
+
+  .channel-pipe {
+    width: 4px;
+    flex: 1;
+    background: linear-gradient(180deg, var(--panel-border), var(--panel-border));
+    position: relative;
+    overflow: hidden;
+    border-radius: 2px;
+    min-height: 300px;
+  }
+
+  .channel-pipe::before {
+    content: '';
+    position: absolute;
+    width: 100%;
+    height: 80px;
+    background: linear-gradient(180deg, transparent, var(--cyan), transparent);
+    top: -80px;
+    animation: none;
+    border-radius: 2px;
+  }
+
+  .channel-pipe.transmitting::before {
+    animation: flow 0.8s linear forwards;
+  }
+
+  .channel-pipe.intercepted::before {
+    background: linear-gradient(180deg, transparent, var(--red), transparent);
+  }
+
+  @keyframes flow {
+    from { top: -80px; }
+    to { top: 100%; }
+  }
+
+  .channel-arrows {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    pointer-events: none;
+  }
+
+  .arrow-icon {
+    color: var(--cyan-dim);
+    font-size: 12px;
+    opacity: 0.5;
+    animation: arrowPulse 1.5s infinite;
+  }
+
+  .arrow-icon:nth-child(2) { animation-delay: 0.3s; }
+  .arrow-icon:nth-child(3) { animation-delay: 0.6s; }
+
+  @keyframes arrowPulse {
+    0%, 100% { opacity: 0.2; }
+    50% { opacity: 0.8; }
+  }
+
+  .send-btn-wrap { width: 100%; }
+
+  /* Result display */
+  .result-box {
+    margin-top: 16px;
+    padding: 14px;
+    border: 1px solid;
+    display: none;
+    animation: fadeIn 0.4s ease;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .result-box.show { display: block; }
+
+  .result-box.ok {
+    border-color: var(--green);
+    background: rgba(0,255,136,0.05);
+    box-shadow: 0 0 20px rgba(0,255,136,0.1);
+  }
+  .result-box.tampered {
+    border-color: var(--red);
+    background: rgba(255,34,68,0.05);
+    box-shadow: 0 0 20px rgba(255,34,68,0.15);
+  }
+  .result-box.digest-mod {
+    border-color: var(--yellow);
+    background: rgba(255,204,0,0.05);
+    box-shadow: 0 0 20px rgba(255,204,0,0.1);
+  }
+
+  .result-status {
+    font-family: var(--font-vt);
+    font-size: 26px;
+    letter-spacing: 2px;
+    margin-bottom: 10px;
+  }
+
+  .result-box.ok .result-status { color: var(--green); text-shadow: 0 0 12px rgba(0,255,136,0.6); }
+  .result-box.tampered .result-status { color: var(--red); text-shadow: 0 0 12px rgba(255,34,68,0.6); }
+  .result-box.digest-mod .result-status { color: var(--yellow); text-shadow: 0 0 12px rgba(255,204,0,0.6); }
+
+  .result-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11px;
+    margin-top: 8px;
+  }
+
+  .result-table th {
+    text-align: left;
+    padding: 5px 8px;
+    font-size: 9px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--dim);
+    border-bottom: 1px solid var(--panel-border);
+  }
+
+  .result-table td {
+    padding: 5px 8px;
+    word-break: break-all;
+    font-size: 11px;
+    border-bottom: 1px solid rgba(255,255,255,0.03);
+  }
+
+  .td-label { color: var(--dim); width: 100px; white-space: nowrap; }
+  .td-recomputed { color: var(--cyan); }
+  .td-received { }
+  .td-match { color: var(--green); }
+  .td-mismatch { color: var(--red); }
+
+  /* Transmission flash overlay */
+  .tx-flash {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,245,255,0.03);
+    pointer-events: none;
+    z-index: 100;
+    opacity: 0;
+    transition: opacity 0.1s;
+  }
+
+  .tx-flash.show { opacity: 1; }
+
+  /* Corner decorations */
+  .corner-deco {
+    position: absolute;
+    width: 12px; height: 12px;
+    border-color: var(--cyan-dim);
+    border-style: solid;
+    opacity: 0.5;
+  }
+  .corner-deco.tl { top: 0; left: 0; border-width: 1px 0 0 1px; }
+  .corner-deco.tr { top: 0; right: 0; border-width: 1px 1px 0 0; }
+  .corner-deco.bl { bottom: 0; left: 0; border-width: 0 0 1px 1px; }
+  .corner-deco.br { bottom: 0; right: 0; border-width: 0 1px 1px 0; }
+
+  /* Received packet area */
+  #receivedPacket {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    min-height: 100px;
+    background: rgba(0,0,0,0.5);
+    border-color: var(--blue-dim);
+    color: var(--white);
+    transition: border-color 0.3s;
+  }
+
+  #receivedPacket:focus { border-color: var(--blue); }
+
+  #receivedPacket.just-received {
+    animation: receivePulse 0.6s ease;
+  }
+
+  @keyframes receivePulse {
+    0% { box-shadow: 0 0 0 rgba(0,136,255,0); border-color: var(--blue); }
+    30% { box-shadow: 0 0 30px rgba(0,136,255,0.5); border-color: var(--cyan); }
+    100% { box-shadow: 0 0 0 rgba(0,136,255,0); border-color: var(--blue-dim); }
+  }
+
+  .hint-text {
+    font-size: 10px;
+    color: var(--dim);
+    margin-top: 6px;
+    letter-spacing: 1px;
+  }
+
+  /* Intercept badge in channel */
+  .intercept-badge {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    background: var(--red-dim);
+    border: 1px solid var(--red);
+    color: var(--red);
+    font-family: var(--font-display);
+    font-size: 8px;
+    letter-spacing: 2px;
+    padding: 3px 6px;
+    display: none;
+    animation: badgePulse 1s infinite;
+    white-space: nowrap;
+  }
+
+  @keyframes badgePulse {
+    0%, 100% { box-shadow: 0 0 6px rgba(255,34,68,0.3); }
+    50% { box-shadow: 0 0 14px rgba(255,34,68,0.7); }
+  }
+
+  .intercepting .intercept-badge { display: block; }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--panel-border); border-radius: 2px; }
+
+  /* Footer */
+  footer {
+    text-align: center;
+    padding: 30px 20px 20px;
+    font-size: 10px;
+    color: var(--dim);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+  }
+
+  /* Glitch on title */
+  @keyframes glitch {
+    0% { text-shadow: 0 0 20px rgba(0,245,255,0.5), 0 0 60px rgba(0,245,255,0.2); }
+    92% { text-shadow: 0 0 20px rgba(0,245,255,0.5), 0 0 60px rgba(0,245,255,0.2); }
+    93% { text-shadow: -2px 0 var(--red), 2px 0 var(--blue), 0 0 60px rgba(0,245,255,0.2); clip-path: inset(20% 0 60% 0); }
+    94% { text-shadow: 0 0 20px rgba(0,245,255,0.5), 0 0 60px rgba(0,245,255,0.2); }
+    96% { text-shadow: 2px 0 var(--green), -2px 0 var(--red); clip-path: inset(70% 0 10% 0); }
+    97% { text-shadow: 0 0 20px rgba(0,245,255,0.5); clip-path: none; }
+    100% { text-shadow: 0 0 20px rgba(0,245,255,0.5), 0 0 60px rgba(0,245,255,0.2); }
+  }
+
+  h1 { animation: glitch 8s infinite; }
+
+  .channel-status-text {
+    font-size: 9px;
+    letter-spacing: 2px;
+    color: var(--dim);
+    text-transform: uppercase;
+    text-align: center;
+    margin-top: 8px;
+  }
+</style>
+</head>
+<body>
+
+<div class="tx-flash" id="txFlash"></div>
+
+<div class="app">
+  <header>
+    <div class="header-eyebrow">CRYPTOGRAPHIC PROTOCOL / NODE-7F:ALPHA</div>
+    <h1>MSG::INTEGRITY CHECKER</h1>
+    <div class="header-sub">[ HASH-BASED MESSAGE AUTHENTICATION SYSTEM — v2.1.0 ]</div>
+    <div class="status-bar">
+      <span><span class="status-dot"></span>SYSTEM ONLINE</span>
+      <span>PROTOCOL: HMAC</span>
+      <span id="algoDisplay">ALGO: MD5</span>
+      <span id="clockDisplay">--:--:--</span>
+    </div>
+  </header>
+
+  <div class="main-grid">
+    <!-- SENDER PANEL -->
+    <div class="panel sender-panel">
+      <div class="corner-deco tl"></div><div class="corner-deco tr"></div>
+      <div class="corner-deco bl"></div><div class="corner-deco br"></div>
+      <div class="panel-header">
+        <span class="panel-tag sender-tag">TX</span>
+        <span class="panel-title">SENDER NODE</span>
+      </div>
+      <div class="panel-body">
+
+        <label for="messageInput">// PLAINTEXT MESSAGE</label>
+        <textarea id="messageInput" placeholder="Enter message to transmit..." spellcheck="false">Hello, secure world!</textarea>
+
+        <label>// HASH ALGORITHM</label>
+        <div class="algo-toggle">
+          <button class="algo-btn active" id="btnMD5" onclick="setAlgo('MD5')">MD5</button>
+          <button class="algo-btn" id="btnSHA1" onclick="setAlgo('SHA-1')">SHA-1</button>
+        </div>
+
+        <button class="btn btn-cyan" onclick="generateDigest()">▶ GENERATE DIGEST</button>
+
+        <label>// PACKET PREVIEW</label>
+        <div class="packet-preview" id="packetPreview">
+          <div class="label-bar">
+            <span class="lbl-msg" style="color:var(--white)">MESSAGE</span>
+            <span class="lbl-sep" style="color:var(--dim)">SEPARATOR</span>
+            <span class="lbl-dig" style="color:var(--blue)">DIGEST</span>
+          </div>
+          <span id="previewContent"><span class="packet-empty">[ GENERATE DIGEST TO PREVIEW PACKET ]</span></span>
+        </div>
+
+        <div class="intercept-bar" id="interceptBar">
+          <span class="intercept-label"><span class="icon">⚡</span>INTERCEPT MODE</span>
+          <label class="toggle-switch">
+            <input type="checkbox" id="interceptToggle" onchange="toggleIntercept()">
+            <div class="toggle-track"></div>
+            <div class="toggle-thumb"></div>
+          </label>
+        </div>
+
+        <button class="btn btn-blue" onclick="sendPacket()" id="sendBtn" disabled>⟶ SEND PACKET TO RECEIVER</button>
+
+      </div>
+    </div>
+
+    <!-- CHANNEL COLUMN -->
+    <div class="channel-column" id="channelCol">
+      <div class="channel-label">COMM<br>CHANNEL</div>
+      <div style="position:relative; flex:1; width:4px; min-height:300px;">
+        <div class="channel-pipe" id="channelPipe"></div>
+        <div class="intercept-badge" id="interceptBadge">INTERCEPT</div>
+      </div>
+      <div class="channel-status-text" id="chanStatus">IDLE</div>
+    </div>
+
+    <!-- RECEIVER PANEL -->
+    <div class="panel receiver-panel">
+      <div class="corner-deco tl"></div><div class="corner-deco tr"></div>
+      <div class="corner-deco bl"></div><div class="corner-deco br"></div>
+      <div class="panel-header">
+        <span class="panel-tag receiver-tag">RX</span>
+        <span class="panel-title">RECEIVER NODE</span>
+      </div>
+      <div class="panel-body">
+
+        <label>// RECEIVED PACKET <span style="color:var(--dim); font-size:9px">(EDITABLE — TAMPER TO TEST)</span></label>
+        <textarea id="receivedPacket" placeholder="Awaiting transmission..." spellcheck="false"></textarea>
+        <div class="hint-text">◦ Packet format: &lt;message&gt;||&lt;digest&gt; — edit any part to simulate tampering</div>
+
+        <button class="btn btn-green" onclick="verifyIntegrity()">⟳ VERIFY INTEGRITY</button>
+
+        <div class="result-box" id="resultBox">
+          <div class="result-status" id="resultStatus"></div>
+          <table class="result-table">
+            <thead>
+              <tr>
+                <th class="td-label">FIELD</th>
+                <th>VALUE</th>
+              </tr>
+            </thead>
+            <tbody id="resultTableBody"></tbody>
+          </table>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    INTEGRITY CHECKER v2.1 — HASH AUTHENTICATION DEMO — FOR EDUCATIONAL USE
+  </footer>
+</div>
+
+<script>
+// ─── STATE ───────────────────────────────────────────────
+let currentAlgo = 'MD5';
+let currentDigest = '';
+let currentMessage = '';
+let interceptEnabled = false;
+let packetGenerated = false;
+
+// ─── CLOCK ───────────────────────────────────────────────
+function updateClock() {
+  const now = new Date();
+  document.getElementById('clockDisplay').textContent =
+    now.toTimeString().split(' ')[0];
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ─── ALGO TOGGLE ─────────────────────────────────────────
+function setAlgo(algo) {
+  currentAlgo = algo;
+  document.getElementById('btnMD5').classList.toggle('active', algo === 'MD5');
+  document.getElementById('btnSHA1').classList.toggle('active', algo === 'SHA-1');
+  document.getElementById('algoDisplay').textContent = `ALGO: ${algo}`;
+  if (packetGenerated) generateDigest();
+}
+
+// ─── MD5 (pure JS) ───────────────────────────────────────
+function md5(str) {
+  function safeAdd(x, y) { const lsw = (x & 0xffff) + (y & 0xffff); return (((x >> 16) + (y >> 16) + (lsw >> 16)) << 16) | (lsw & 0xffff); }
+  function bitRotL(num, cnt) { return (num << cnt) | (num >>> (32 - cnt)); }
+  function md5cmn(q, a, b, x, s, t) { return safeAdd(bitRotL(safeAdd(safeAdd(a, q), safeAdd(x, t)), s), b); }
+  function md5ff(a,b,c,d,x,s,t) { return md5cmn((b&c)|((~b)&d),a,b,x,s,t); }
+  function md5gg(a,b,c,d,x,s,t) { return md5cmn((b&d)|(c&(~d)),a,b,x,s,t); }
+  function md5hh(a,b,c,d,x,s,t) { return md5cmn(b^c^d,a,b,x,s,t); }
+  function md5ii(a,b,c,d,x,s,t) { return md5cmn(c^(b|(~d)),a,b,x,s,t); }
+
+  const x = str2blks(str);
+  let [a,b,c,d] = [1732584193,-271733879,-1732584194,271733878];
+
+  for (let i = 0; i < x.length; i += 16) {
+    const [olda,oldb,oldc,oldd] = [a,b,c,d];
+    a=md5ff(a,b,c,d,x[i],7,-680876936); d=md5ff(d,a,b,c,x[i+1],12,-389564586); c=md5ff(c,d,a,b,x[i+2],17,606105819); b=md5ff(b,c,d,a,x[i+3],22,-1044525330);
+    a=md5ff(a,b,c,d,x[i+4],7,-176418897); d=md5ff(d,a,b,c,x[i+5],12,1200080426); c=md5ff(c,d,a,b,x[i+6],17,-1473231341); b=md5ff(b,c,d,a,x[i+7],22,-45705983);
+    a=md5ff(a,b,c,d,x[i+8],7,1770035416); d=md5ff(d,a,b,c,x[i+9],12,-1958414417); c=md5ff(c,d,a,b,x[i+10],17,-42063); b=md5ff(b,c,d,a,x[i+11],22,-1990404162);
+    a=md5ff(a,b,c,d,x[i+12],7,1804603682); d=md5ff(d,a,b,c,x[i+13],12,-40341101); c=md5ff(c,d,a,b,x[i+14],17,-1502002290); b=md5ff(b,c,d,a,x[i+15],22,1236535329);
+    a=md5gg(a,b,c,d,x[i+1],5,-165796510); d=md5gg(d,a,b,c,x[i+6],9,-1069501632); c=md5gg(c,d,a,b,x[i+11],14,643717713); b=md5gg(b,c,d,a,x[i+0],20,-373897302);
+    a=md5gg(a,b,c,d,x[i+5],5,-701558691); d=md5gg(d,a,b,c,x[i+10],9,38016083); c=md5gg(c,d,a,b,x[i+15],14,-660478335); b=md5gg(b,c,d,a,x[i+4],20,-405537848);
+    a=md5gg(a,b,c,d,x[i+9],5,568446438); d=md5gg(d,a,b,c,x[i+14],9,-1019803690); c=md5gg(c,d,a,b,x[i+3],14,-187363961); b=md5gg(b,c,d,a,x[i+8],20,1163531501);
+    a=md5gg(a,b,c,d,x[i+13],5,-1444681467); d=md5gg(d,a,b,c,x[i+2],9,-51403784); c=md5gg(c,d,a,b,x[i+7],14,1735328473); b=md5gg(b,c,d,a,x[i+12],20,-1926607734);
+    a=md5hh(a,b,c,d,x[i+5],4,-378558); d=md5hh(d,a,b,c,x[i+8],11,-2022574463); c=md5hh(c,d,a,b,x[i+11],16,1839030562); b=md5hh(b,c,d,a,x[i+14],23,-35309556);
+    a=md5hh(a,b,c,d,x[i+1],4,-1530992060); d=md5hh(d,a,b,c,x[i+4],11,1272893353); c=md5hh(c,d,a,b,x[i+7],16,-155497632); b=md5hh(b,c,d,a,x[i+10],23,-1094730640);
+    a=md5hh(a,b,c,d,x[i+13],4,681279174); d=md5hh(d,a,b,c,x[i+0],11,-358537222); c=md5hh(c,d,a,b,x[i+3],16,-722521979); b=md5hh(b,c,d,a,x[i+6],23,76029189);
+    a=md5hh(a,b,c,d,x[i+9],4,-640364487); d=md5hh(d,a,b,c,x[i+12],11,-421815835); c=md5hh(c,d,a,b,x[i+15],16,530742520); b=md5hh(b,c,d,a,x[i+2],23,-995338651);
+    a=md5ii(a,b,c,d,x[i+0],6,-198630844); d=md5ii(d,a,b,c,x[i+7],10,1126891415); c=md5ii(c,d,a,b,x[i+14],15,-1416354905); b=md5ii(b,c,d,a,x[i+5],21,-57434055);
+    a=md5ii(a,b,c,d,x[i+12],6,1700485571); d=md5ii(d,a,b,c,x[i+3],10,-1894986606); c=md5ii(c,d,a,b,x[i+10],15,-1051523); b=md5ii(b,c,d,a,x[i+1],21,-2054922799);
+    a=md5ii(a,b,c,d,x[i+8],6,1873313359); d=md5ii(d,a,b,c,x[i+15],10,-30611744); c=md5ii(c,d,a,b,x[i+6],15,-1560198380); b=md5ii(b,c,d,a,x[i+13],21,1309151649);
+    a=md5ii(a,b,c,d,x[i+4],6,-145523070); d=md5ii(d,a,b,c,x[i+11],10,-1120210379); c=md5ii(c,d,a,b,x[i+2],15,718787259); b=md5ii(b,c,d,a,x[i+9],21,-343485551);
+    a=safeAdd(a,olda); b=safeAdd(b,oldb); c=safeAdd(c,oldc); d=safeAdd(d,oldd);
+  }
+  return hex32(a)+hex32(b)+hex32(c)+hex32(d);
+
+  function str2blks(s) {
+    const nblk = ((s.length+8)>>6)+1, blks = new Array(nblk*16).fill(0);
+    for (let i=0;i<s.length;i++) blks[i>>2]|=s.charCodeAt(i)<<((i%4)*8);
+    blks[s.length>>2]|=0x80<<((s.length%4)*8);
+    blks[nblk*16-2]=s.length*8; return blks;
+  }
+  function hex32(val) {
+    let s='', v;
+    for (let i=0;i<4;i++) { v=(val>>(i*8))&0xff; s+=('0'+v.toString(16)).slice(-2); }
+    return s;
+  }
+}
+
+// ─── SHA-1 ───────────────────────────────────────────────
+async function sha1(str) {
+  const enc = new TextEncoder().encode(str);
+  const buf = await crypto.subtle.digest('SHA-1', enc);
+  return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+
+async function computeHash(msg) {
+  if (currentAlgo === 'MD5') return md5(msg);
+  return await sha1(msg);
+}
+
+// ─── GENERATE DIGEST ─────────────────────────────────────
+async function generateDigest() {
+  currentMessage = document.getElementById('messageInput').value;
+  if (!currentMessage.trim()) {
+    document.getElementById('previewContent').innerHTML = '<span class="packet-empty">[ MESSAGE CANNOT BE EMPTY ]</span>';
+    return;
+  }
+  currentDigest = await computeHash(currentMessage);
+  packetGenerated = true;
+  updatePacketPreview();
+  document.getElementById('sendBtn').disabled = false;
+}
+
+function updatePacketPreview() {
+  const sep = '||';
+  const preview = document.getElementById('previewContent');
+  preview.innerHTML = `<span class="packet-msg">${escHtml(currentMessage)}</span><span class="packet-sep">${sep}</span><span class="packet-digest">${currentDigest}</span>`;
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ─── INTERCEPT TOGGLE ────────────────────────────────────
+function toggleIntercept() {
+  interceptEnabled = document.getElementById('interceptToggle').checked;
+  const bar = document.getElementById('interceptBar');
+  const col = document.getElementById('channelCol');
+  bar.classList.toggle('active', interceptEnabled);
+  col.classList.toggle('intercepting', interceptEnabled);
+  document.getElementById('chanStatus').textContent = interceptEnabled ? 'INTERCEPT ARMED' : 'IDLE';
+  document.getElementById('chanStatus').style.color = interceptEnabled ? 'var(--red)' : 'var(--dim)';
+}
+
+// ─── SEND PACKET ─────────────────────────────────────────
+async function sendPacket() {
+  if (!packetGenerated) return;
+
+  const pipe = document.getElementById('channelPipe');
+  const flash = document.getElementById('txFlash');
+  const chanStatus = document.getElementById('chanStatus');
+
+  // Reset animation
+  pipe.classList.remove('transmitting');
+  void pipe.offsetWidth;
+  pipe.classList.toggle('intercepted', interceptEnabled);
+  pipe.classList.add('transmitting');
+
+  chanStatus.textContent = interceptEnabled ? 'INTERCEPTING...' : 'TRANSMITTING...';
+  chanStatus.style.color = interceptEnabled ? 'var(--red)' : 'var(--cyan)';
+
+  // Flash
+  flash.classList.add('show');
+  setTimeout(() => flash.classList.remove('show'), 100);
+
+  // Build the packet
+  let txMessage = currentMessage;
+  let txDigest = currentDigest;
+
+  if (interceptEnabled) {
+    // Randomly tamper: 50% message, 50% digest
+    if (Math.random() < 0.5) {
+      txMessage = txMessage + ' [TAMPERED]';
+    } else {
+      txDigest = txDigest.split('').map((c,i) => i===3 ? (c==='a'?'b':'a') : c).join('');
+    }
+  }
+
+  const packet = txMessage + '||' + txDigest;
+
+  // Delay for animation
+  await new Promise(r => setTimeout(r, 850));
+
+  // Land in receiver
+  const rxArea = document.getElementById('receivedPacket');
+  rxArea.value = packet;
+  rxArea.classList.remove('just-received');
+  void rxArea.offsetWidth;
+  rxArea.classList.add('just-received');
+
+  chanStatus.textContent = interceptEnabled ? 'PACKET INTERCEPTED' : 'DELIVERED';
+  chanStatus.style.color = interceptEnabled ? 'var(--red)' : 'var(--green)';
+
+  // Clear result
+  document.getElementById('resultBox').classList.remove('show');
+
+  setTimeout(() => {
+    chanStatus.textContent = 'IDLE';
+    chanStatus.style.color = 'var(--dim)';
+    pipe.classList.remove('transmitting');
+  }, 2000);
+}
+
+// ─── VERIFY INTEGRITY ────────────────────────────────────
+async function verifyIntegrity() {
+  const packet = document.getElementById('receivedPacket').value;
+  const resultBox = document.getElementById('resultBox');
+  const resultStatus = document.getElementById('resultStatus');
+  const tbody = document.getElementById('resultTableBody');
+
+  if (!packet.trim()) {
+    resultStatus.textContent = '⚠ NO PACKET RECEIVED';
+    resultBox.className = 'result-box show digest-mod';
+    tbody.innerHTML = '';
+    return;
+  }
+
+  // Split on LAST occurrence of ||
+  const lastIdx = packet.lastIndexOf('||');
+  if (lastIdx === -1) {
+    resultStatus.textContent = '⚠ INVALID PACKET FORMAT';
+    resultBox.className = 'result-box show digest-mod';
+    tbody.innerHTML = `<tr><td class="td-label">ERROR</td><td style="color:var(--yellow)">No || separator found in packet</td></tr>`;
+    return;
+  }
+
+  const rxMessage = packet.substring(0, lastIdx);
+  const rxDigest = packet.substring(lastIdx + 2);
+  const recomputed = await computeHash(rxMessage);
+  const match = recomputed === rxDigest;
+
+  // Determine result type
+  let type, statusText;
+
+  if (match) {
+    type = 'ok';
+    statusText = '✅  MESSAGE NOT MODIFIED';
+  } else {
+    // Try to determine if just digest was changed vs message
+    const originalRecomp = currentDigest ? currentDigest : null;
+    if (originalRecomp && rxMessage === currentMessage && rxDigest !== currentDigest) {
+      type = 'digest-mod';
+      statusText = '⚠  DIGEST MODIFIED';
+    } else {
+      type = 'tampered';
+      statusText = '🚨  MESSAGE MODIFIED';
+    }
+  }
+
+  resultBox.className = `result-box show ${type}`;
+  resultStatus.textContent = statusText;
+
+  // Build comparison table
+  const rxShort = rxDigest.length > 20 ? rxDigest.substring(0,20)+'…' : rxDigest;
+  const reShort = recomputed.length > 20 ? recomputed.substring(0,20)+'…' : recomputed;
+
+  tbody.innerHTML = `
+    <tr>
+      <td class="td-label">ALGO USED</td>
+      <td style="color:var(--cyan)">${currentAlgo}</td>
+    </tr>
+    <tr>
+      <td class="td-label">RX MESSAGE</td>
+      <td style="color:var(--white); word-break:break-all; font-size:11px">${escHtml(rxMessage.substring(0,80))}${rxMessage.length>80?'…':''}</td>
+    </tr>
+    <tr>
+      <td class="td-label">RECOMPUTED</td>
+      <td class="td-recomputed" style="word-break:break-all; font-size:11px">${recomputed}</td>
+    </tr>
+    <tr>
+      <td class="td-label">RECEIVED</td>
+      <td class="${match?'td-match':'td-mismatch'}" style="word-break:break-all; font-size:11px">${rxDigest}</td>
+    </tr>
+    <tr>
+      <td class="td-label">INTEGRITY</td>
+      <td style="color:${match?'var(--green)':'var(--red)'}; font-weight:bold; letter-spacing:2px">${match ? '✓ VERIFIED' : '✗ COMPROMISED'}</td>
+    </tr>
+  `;
+}
+
+// ─── LIVE PREVIEW ON TYPE ────────────────────────────────
+document.getElementById('messageInput').addEventListener('input', () => {
+  if (packetGenerated) generateDigest();
+});
+
+// ─── INIT ────────────────────────────────────────────────
+// Auto-generate on load
+window.addEventListener('load', () => generateDigest());
+</script>
+</body>
+</html>
